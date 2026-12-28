@@ -88,11 +88,12 @@ def calc_weapon_dps(weapon: dict[str, Any], dmg_per_hit: int) -> float | None:
 
 
 def _compute_enhance_stage(enhancements: list[dict[str, Any]]) -> int:
-    # Approximate stage count: 6 steps for full hangar (max 6)
-    cnt = len(enhancements)
-    if cnt >= 12:
-        return 6
-    return min(6, cnt // 2) if cnt >= 6 else cnt
+    """Return reached hangar enhancement stage (0..6).
+
+    In GBO2 each MS level has up to 6 enhancement slots (stages 1..6),
+    and the DB stores 1 row per slot.
+    """
+    return min(6, len(enhancements))
 
 
 def evaluate_build(

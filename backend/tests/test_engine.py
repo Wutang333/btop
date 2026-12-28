@@ -309,3 +309,44 @@ def test_solver_exclude_demerit_parts_and_excluded_ids():
         ),
     )
     assert {p["id"] for p in res_fix["selected_parts"]} == {1, 2}
+
+
+def test_composite_frame_and_armor_scale_with_enhancement_stage():
+    cp_html = (CACHE_DIR / "custom_parts.html").read_text(encoding="utf-8")
+    parts = parse_custom_parts(cp_html, apply_overrides=True)
+    by_key = {(p["name"], p["part_level"]): p for p in parts}
+    comp_frame_a = by_key[("複合フレーム［Type-A］", 1)]
+    comp_armor_a = by_key[("複合装甲材［Type-A］", 1)]
+
+    ms_lv = {
+        "level": 1, "cost": 600, "hp": 20000,
+        "ballistic_res": 20, "beam_res": 20, "melee_res": 20,
+        "ranged_mod": 30, "melee_mod": 20,
+        "speed": 130, "high_speed": 210, "thruster": 70,
+        "slot_short": 15, "slot_mid": 15, "slot_long": 15,
+    }
+    dummy_enh = [{"effect_type": "other", "effect_value": 0.0} for _ in range(6)]
+
+    # 0 enhancements -> stage 0: +200 HP, +2 ranged
+    s0 = evaluate_build("general", ms_lv, [], None, [comp_frame_a])
+    assert s0["enhance_stage"] == 0
+    assert s0["hp"] == 20200
+    assert s0["ranged_mod"] == 32
+
+    # 3 enhancements -> stage 3: +500 HP, +5 ranged
+    s3 = evaluate_build("general", ms_lv, dummy_enh[:3], None, [comp_frame_a])
+    assert s3["enhance_stage"] == 3
+    assert s3["hp"] == 20500
+    assert s3["ranged_mod"] == 35
+
+    # 6 enhancements (full) -> stage 6: +1000 HP, +10 ranged
+    s6 = evaluate_build("general", ms_lv, dummy_enh, None, [comp_frame_a])
+    assert s6["enhance_stage"] == 6
+    assert s6["hp"] == 21000
+    assert s6["ranged_mod"] == 40
+
+    # Composite armor Type-A at full (6) -> +10 ballistic, +10 beam
+    sa6 = evaluate_build("general", ms_lv, dummy_enh, None, [comp_armor_a])
+    assert sa6["enhance_stage"] == 6
+    assert sa6["ballistic_res"] == 30
+    assert sa6["beam_res"] == 30
