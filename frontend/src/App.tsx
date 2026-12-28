@@ -78,7 +78,10 @@ export default function App() {
   const [ownedOnly, setOwnedOnly] = useState(true);
   const [excludeDemerit, setExcludeDemerit] = useState(false);
   const [fixedIds, setFixedIds] = useState<number[]>([]);
+  const [excludedIds, setExcludedIds] = useState<number[]>([]);
   const [fixedModalOpen, setFixedModalOpen] = useState(false);
+  const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [isManualEdited, setIsManualEdited] = useState(false);
   const [enabledCondIds, setEnabledCondIds] = useState<number[]>([]);
   const [enemyRes, setEnemyRes] = useState({ ballistic: 0, beam: 0, melee: 0 });
 
@@ -124,12 +127,16 @@ export default function App() {
     if (selectedMsId === null) {
       setMsDetail(null);
       setFixedIds([]);
+      setExcludedIds([]);
       setOptResult(null);
+      setIsManualEdited(false);
       return;
     }
     let cancelled = false;
     setFixedIds([]);
+    setExcludedIds([]);
     setOptResult(null);
+    setIsManualEdited(false);
     api
       .getMs(selectedMsId)
       .then((d) => {
@@ -211,8 +218,10 @@ export default function App() {
 
   const partById = useMemo(() => new Map(parts.map((p) => [p.id, p])), [parts]);
 
-  const runOptimize = async () => {
+  const runOptimize = async (override?: { fixedIds?: number[]; excludedIds?: number[] }) => {
     if (!selectedMsId) return;
+    const useFixed = override?.fixedIds ?? fixedIds;
+    const useExcluded = override?.excludedIds ?? excludedIds;
     setOptError(null);
     setOptLoading(true);
     try {
@@ -227,7 +236,8 @@ export default function App() {
         use_max_enhancement: false,
         selected_enhancement_ids: selectedEnhIds,
         extension_skill_id: extSkillId ? Number(extSkillId) : null,
-        fixed_part_ids: fixedIds,
+        fixed_part_ids: useFixed,
+        excluded_part_ids: useExcluded,
         exclude_demerit_parts: excludeDemerit,
         owned_only: ownedOnly,
         enabled_conditional_part_ids: enabledCondIds,
@@ -235,11 +245,75 @@ export default function App() {
         timeout_sec: 3.5,
       });
       setOptResult(res);
+      setIsManualEdited(false);
     } catch (err) {
       setOptError(err instanceof Error ? err.message : String(err));
     } finally {
       setOptLoading(false);
     }
+  };
+
+  const reEvaluateParts = async (nextPartIds: number[], nextFixedIds?: number[]) => {
+    if (!selectedMsId) return;
+    setOptError(null);
+    try {
+      const res = await api.evaluate({
+        ms_id: selectedMsId,
+        ms_level: selectedLv,
+        part_ids: nextPartIds,
+        fixed_part_ids: nextFixedIds ?? fixedIds,
+        ehp_weights: [wBal, wBeam, wMelee],
+        use_max_enhancement: false,
+        selected_enhancement_ids: selectedEnhIds,
+        extension_skill_id: extSkillId ? Number(extSkillId) : null,
+        enemy_res: enemyRes,
+      });
+      setOptResult(res);
+      setIsManualEdited(true);
+    } catch (err) {
+      setOptError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleExcludeAndReopt = (partId: number) => {
+    const nextFixed = fixedIds.filter((id) => id !== partId);
+    const nextExcluded = excludedIds.includes(partId) ? excludedIds : [...excludedIds, partId];
+    setFixedIds(nextFixed);
+    setExcludedIds(nextExcluded);
+    void runOptimize({ fixedIds: nextFixed, excludedIds: nextExcluded });
+  };
+
+  const handlePromoteToFixed = (partId: number) => {
+    if (fixedIds.includes(partId)) return;
+    const nextFixed = [...fixedIds, partId];
+    const nextExcluded = excludedIds.filter((id) => id !== partId);
+    setFixedIds(nextFixed);
+    setExcludedIds(nextExcluded);
+    setOptResult((prev) =>
+      prev
+        ? {
+            ...prev,
+            selected_parts: prev.selected_parts.map((p) =>
+              p.id === partId ? { ...p, is_fixed: true, pick_stage: 0 } : p
+            ),
+          }
+        : prev
+    );
+  };
+
+  const handleManualRemove = (partId: number) => {
+    if (!optResult) return;
+    const nextIds = optResult.selected_parts.filter((p) => p.id !== partId).map((p) => p.id);
+    void reEvaluateParts(nextIds);
+  };
+
+  const handleManualTogglePart = (partId: number) => {
+    if (!optResult) return;
+    const curIds = optResult.selected_parts.map((p) => p.id);
+    const nextIds = curIds.includes(partId)
+      ? curIds.filter((id) => id !== partId)
+      : [...curIds, partId];
+    void reEvaluateParts(nextIds);
   };
 
   const handleSaveBuild = async () => {
@@ -579,6 +653,32 @@ export default function App() {
                   })}
                 </div>
 
+                {excludedIds.length > 0 && (
+                  <>
+                    <div className="row" style={{ marginTop: 10, marginBottom: 2 }}>
+                      <h3 style={{ margin: 0 }}>除外パーツ（{excludedIds.length}件）</h3>
+                      <button
+                        className="btn danger"
+                        style={{ flex: "0 0 auto", padding: "2px 8px", fontSize: 11 }}
+                        onClick={() => setExcludedIds([])}
+                      >
+                        全解除
+                      </button>
+                    </div>
+                    <div className="chips">
+                      {excludedIds.map((id) => {
+                        const p = partById.get(id);
+                        return (
+                          <span key={id} className="chip chip-excluded">
+                            {p ? `${p.name} LV${p.part_level}` : id}
+                            <button onClick={() => setExcludedIds((prev) => prev.filter((x) => x !== id))}>×</button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+
                 {conditionalParts.length > 0 && (
                   <>
                     <h3>条件付きパーツ（デフォルト除外・必要時のみON）</h3>
@@ -602,7 +702,7 @@ export default function App() {
                 )}
 
                 <div style={{ marginTop: 14 }}>
-                  <button className="btn primary" disabled={optLoading || !selectedMsId} onClick={runOptimize}>
+                  <button className="btn primary" disabled={optLoading || !selectedMsId} onClick={() => void runOptimize()}>
                     {optLoading ? "最適化計算中..." : "最適化を実行"}
                   </button>
                 </div>
@@ -623,14 +723,19 @@ export default function App() {
                     <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
                       <h2 style={{ margin: 0 }}>
                         採用パーツ（{optResult.part_count} / 8枠）
-                        <span className={`badge ${optResult.is_optimal ? "good" : "warn"}`} style={{ marginLeft: 8 }}>
-                          {optResult.is_optimal ? "厳密最適" : "暫定最良"}
-                        </span>
+                        {isManualEdited ? (
+                          <span className="badge fixed" style={{ marginLeft: 8 }}>手動編集中</span>
+                        ) : (
+                          <span className={`badge ${optResult.is_optimal ? "good" : "warn"}`} style={{ marginLeft: 8 }}>
+                            {optResult.is_optimal ? "厳密最適" : "暫定最良"}
+                          </span>
+                        )}
                       </h2>
-                      <div style={{ flex: "0 0 auto", display: "flex", gap: 8, alignItems: "center" }}>
+                      <div style={{ flex: "0 0 auto", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                         <span className="muted" style={{ fontSize: 12 }}>
                           {optResult.elapsed_ms}ms / 残スロ 近{optResult.slots_remaining.short} 中{optResult.slots_remaining.mid} 遠{optResult.slots_remaining.long}
                         </span>
+                        <button className="btn" onClick={() => setManualModalOpen(true)}>＋ 手動でパーツを追加</button>
                         <button className="btn" onClick={handleSaveBuild}>比較用に保存</button>
                       </div>
                     </div>
@@ -644,6 +749,7 @@ export default function App() {
                             <th>分類</th>
                             <th>消費スロ (近/中/遠)</th>
                             <th>説明</th>
+                            <th style={{ width: 175 }}>操作</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -664,6 +770,33 @@ export default function App() {
                               <td>{CAT_LABEL[p.category] ?? p.category}</td>
                               <td>{p.slot_short} / {p.slot_mid} / {p.slot_long}</td>
                               <td className="notes-cell">{p.raw_description}</td>
+                              <td>
+                                <div className="action-btns">
+                                  {!p.is_fixed && (
+                                    <button
+                                      className="btn btn-sm"
+                                      title="このパーツを固定パーツに追加"
+                                      onClick={() => handlePromoteToFixed(p.id)}
+                                    >
+                                      固定
+                                    </button>
+                                  )}
+                                  <button
+                                    className="btn btn-sm"
+                                    title="再計算せずこの構成から外す"
+                                    onClick={() => handleManualRemove(p.id)}
+                                  >
+                                    外す
+                                  </button>
+                                  <button
+                                    className="btn btn-sm danger"
+                                    title="除外リストに追加して再最適化"
+                                    onClick={() => handleExcludeAndReopt(p.id)}
+                                  >
+                                    除外再計算
+                                  </button>
+                                </div>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -964,6 +1097,24 @@ export default function App() {
           msRole={msDetail.role}
           slotCap={currentSlotCap}
           ownedOnly={ownedOnly}
+        />
+      )}
+
+      {msDetail && optResult && (
+        <FixedPartPickerModal
+          open={manualModalOpen}
+          onClose={() => setManualModalOpen(false)}
+          parts={parts}
+          fixedIds={optResult.selected_parts.map((p) => p.id)}
+          onToggleFixed={handleManualTogglePart}
+          onClearFixed={() => void reEvaluateParts([])}
+          msName={`${msDetail.name} LV${selectedLv}`}
+          msRole={msDetail.role}
+          slotCap={currentSlotCap}
+          ownedOnly={ownedOnly}
+          title="構成を手動編集"
+          selectLabel="追加"
+          selectedLabel="装備中"
         />
       )}
     </div>

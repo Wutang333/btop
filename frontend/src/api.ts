@@ -59,6 +59,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  evaluate: (payload: Record<string, unknown>) =>
+    req<OptimizeResult>("/api/evaluate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   listBuilds: () => req<SavedBuild[]>("/api/builds"),
   saveBuild: (payload: {
     name: string;

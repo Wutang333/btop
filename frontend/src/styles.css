@@ -427,3 +427,20 @@ th {
 .text-danger {
   color: var(--danger);
 }
+
+.action-btns {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.btn-sm {
+  padding: 3px 7px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.chip-excluded {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}

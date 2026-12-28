@@ -10,7 +10,7 @@ from app.crawler.client import AtwikiClient
 from app.crawler.service import sync_ms, sync_references
 from app.db.repository import Repository
 from app.db.schema import init_db
-from app.engine.calculator import calc_damage, calc_weapon_dps
+from app.engine.calculator import calc_damage, calc_weapon_dps, evaluate_build
 from app.engine.solver import OptimizeRequest, optimize_parts
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
@@ -43,6 +43,19 @@ class OptimizePayload(BaseModel):
     enabled_conditional_part_ids: list[int] = Field(default_factory=list)
     enemy_res: EnemyResModel = Field(default_factory=EnemyResModel)
     timeout_sec: float = 3.0
+
+
+class EvaluatePayload(BaseModel):
+    ms_id: int
+    ms_level: int
+    part_ids: list[int] = Field(default_factory=list)
+    fixed_part_ids: list[int] = Field(default_factory=list)
+    ehp_weights: tuple[float, float, float] = (0.4, 0.4, 0.2)
+    use_max_enhancement: bool = True
+    selected_enhancement_ids: list[int] | None = None
+    enhance_stage_override: int | None = None
+    extension_skill_id: int | None = None
+    enemy_res: EnemyResModel = Field(default_factory=EnemyResModel)
 
 
 class PartPatchPayload(BaseModel):
@@ -289,6 +302,91 @@ def create_app(
             payload.enemy_res,
         )
         return res
+
+    @app.post("/api/evaluate")
+    def run_evaluate(payload: EvaluatePayload):
+        ms_detail = repo.get_ms_detail(payload.ms_id)
+        if ms_detail is None:
+            raise HTTPException(status_code=404, detail="MS not found")
+        ms_lv = next((l for l in ms_detail["levels"] if l["level"] == payload.ms_level), None)
+        if ms_lv is None:
+            raise HTTPException(status_code=400, detail=f"MS LV{payload.ms_level} not found")
+
+        all_enh_for_lv = [e for e in ms_detail["enhancements"] if e["ms_level"] == payload.ms_level]
+        if payload.selected_enhancement_ids is not None:
+            sel_ids = set(payload.selected_enhancement_ids)
+            enhs = [e for e in all_enh_for_lv if e["id"] in sel_ids]
+        elif payload.use_max_enhancement:
+            enhs = all_enh_for_lv
+        else:
+            enhs = []
+
+        ext_skill = None
+        if payload.extension_skill_id is not None:
+            skills = repo.list_extension_skills()
+            ext_skill = next((s for s in skills if s["id"] == payload.extension_skill_id), None)
+
+        all_parts = repo.list_custom_parts()
+        parts_by_id = {p["id"]: p for p in all_parts}
+        chosen_parts: list[dict[str, Any]] = []
+        fixed_set = set(payload.fixed_part_ids)
+        for pid in payload.part_ids:
+            p = parts_by_id.get(pid)
+            if p is None:
+                raise HTTPException(status_code=400, detail=f"Part id={pid} not found")
+            chosen_parts.append(p)
+
+        before_stats = evaluate_build(
+            ms_detail["role"],
+            ms_lv,
+            enhs,
+            ext_skill,
+            [],
+            ehp_weights=payload.ehp_weights,
+            enhance_stage_override=payload.enhance_stage_override,
+        )
+        after_stats = evaluate_build(
+            ms_detail["role"],
+            ms_lv,
+            enhs,
+            ext_skill,
+            chosen_parts,
+            ehp_weights=payload.ehp_weights,
+            enhance_stage_override=payload.enhance_stage_override,
+        )
+
+        return {
+            "ms": {
+                "id": ms_detail["id"],
+                "name": ms_detail["name"],
+                "role": ms_detail["role"],
+                "level": payload.ms_level,
+                "cost": ms_lv.get("cost"),
+            },
+            "objective": "manual",
+            "attack_attr_filter": "all",
+            "selected_parts": [
+                {**p, "is_fixed": p["id"] in fixed_set, "pick_stage": 0 if p["id"] in fixed_set else 1}
+                for p in chosen_parts
+            ],
+            "before": before_stats,
+            "after": after_stats,
+            "slots_cap": after_stats["slot_cap"],
+            "slots_used": after_stats["slots_used"],
+            "slots_remaining": after_stats["slots_remaining"],
+            "part_count": len(chosen_parts),
+            "is_optimal": False,
+            "nodes_explored": 0,
+            "elapsed_ms": 0.0,
+            "candidate_count": 0,
+            "weapons": _compute_weapons_report(
+                ms_detail["weapons"],
+                payload.ms_level,
+                before_stats,
+                after_stats,
+                payload.enemy_res,
+            ),
+        }
 
     @app.get("/api/builds")
     def get_builds():

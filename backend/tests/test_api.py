@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from app.api.main import (
     BuildSavePayload,
     EnemyResModel,
+    EvaluatePayload,
     OptimizePayload,
     PartPatchPayload,
     create_app,
@@ -133,3 +134,55 @@ def test_optimize_invalid_fixed_part_returns_400(app):
             )
         )
     assert exc.value.status_code == 400
+
+
+def test_evaluate_endpoint_and_optimize_excluded_parts(app):
+    ms_list = _get_endpoint(app, "/api/ms", "GET")(q="V2", role=None, cost=None)
+    ms_id = ms_list[0]["id"]
+
+    # First optimize normally
+    opt1 = _get_endpoint(app, "/api/optimize", "POST")(
+        OptimizePayload(
+            ms_id=ms_id,
+            ms_level=1,
+            objective="ranged_effective",
+            use_max_enhancement=True,
+            owned_only=True,
+            timeout_sec=1.5,
+        )
+    )
+    assert len(opt1["selected_parts"]) >= 1
+    first_part = opt1["selected_parts"][0]
+
+    # Re-optimize with that part excluded
+    opt2 = _get_endpoint(app, "/api/optimize", "POST")(
+        OptimizePayload(
+            ms_id=ms_id,
+            ms_level=1,
+            objective="ranged_effective",
+            use_max_enhancement=True,
+            owned_only=True,
+            excluded_part_ids=[first_part["id"]],
+            timeout_sec=1.5,
+        )
+    )
+    assert all(p["id"] != first_part["id"] for p in opt2["selected_parts"])
+
+    # Manually remove the first part from opt1 and re-evaluate without solver
+    remaining_ids = [p["id"] for p in opt1["selected_parts"][1:]]
+    eval_res = _get_endpoint(app, "/api/evaluate", "POST")(
+        EvaluatePayload(
+            ms_id=ms_id,
+            ms_level=1,
+            part_ids=remaining_ids,
+            fixed_part_ids=[],
+            use_max_enhancement=True,
+            enemy_res=EnemyResModel(ballistic=0, beam=0, melee=0),
+        )
+    )
+    assert eval_res["part_count"] == len(remaining_ids)
+    assert [p["id"] for p in eval_res["selected_parts"]] == remaining_ids
+    assert len(eval_res["weapons"]) >= 1
+    assert eval_res["slots_remaining"]["short"] >= 0
+    assert eval_res["slots_remaining"]["mid"] >= 0
+    assert eval_res["slots_remaining"]["long"] >= 0

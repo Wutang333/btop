@@ -29,6 +29,9 @@ interface Props {
   msRole: Role;
   slotCap: { short: number; mid: number; long: number };
   ownedOnly: boolean;
+  title?: string;
+  selectLabel?: string;
+  selectedLabel?: string;
 }
 
 const MAX_PARTS = 8;
@@ -44,6 +47,9 @@ export default function FixedPartPickerModal({
   msRole,
   slotCap,
   ownedOnly,
+  title = "固定パーツを選択",
+  selectLabel = "固定",
+  selectedLabel = "固定中",
 }: Props) {
   const [catTab, setCatTab] = useState<"all" | CustomPart["category"]>("all");
   const [query, setQuery] = useState("");
@@ -169,7 +175,7 @@ export default function FixedPartPickerModal({
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h2>固定パーツを選択 — {msName}</h2>
+            <h2>{title} — {msName}</h2>
             <div className="modal-slot-bar">
               <span>
                 枠: <strong>{fixedParts.length} / {MAX_PARTS}</strong>
@@ -253,7 +259,7 @@ export default function FixedPartPickerModal({
                         disabled={!equippable}
                         onClick={() => onToggleFixed(p.id)}
                       >
-                        {isSelected ? "固定中" : "固定"}
+                        {isSelected ? selectedLabel : selectLabel}
                       </button>
                     </td>
                     <td>
@@ -284,7 +290,7 @@ export default function FixedPartPickerModal({
         <div className="modal-footer">
           <div className="chips" style={{ flex: 1 }}>
             {fixedParts.length === 0 ? (
-              <span className="muted" style={{ fontSize: 12 }}>固定中のパーツなし</span>
+              <span className="muted" style={{ fontSize: 12 }}>選択中のパーツなし</span>
             ) : (
               fixedParts.map((p) => (
                 <span key={p.id} className="chip">
