@@ -71,6 +71,7 @@ export default function App() {
   const [wBeam, setWBeam] = useState(0.4);
   const [wMelee, setWMelee] = useState(0.2);
   const [ownedOnly, setOwnedOnly] = useState(true);
+  const [excludeDemerit, setExcludeDemerit] = useState(false);
   const [fixedIds, setFixedIds] = useState<number[]>([]);
   const [fixedModalOpen, setFixedModalOpen] = useState(false);
   const [enabledCondIds, setEnabledCondIds] = useState<number[]>([]);
@@ -175,6 +176,10 @@ export default function App() {
   }, [msList.length, filteredMs, selectedMsId]);
 
   const conditionalParts = useMemo(() => parts.filter((p) => p.is_conditional === 1), [parts]);
+  const demeritParts = useMemo(
+    () => parts.filter((p) => p.effects.some((e) => e.base_value < 0)),
+    [parts]
+  );
 
   const currentSlotCap = useMemo(() => {
     const lvRow = msDetail?.levels.find((l) => l.level === selectedLv);
@@ -216,6 +221,7 @@ export default function App() {
         selected_enhancement_ids: selectedEnhIds,
         extension_skill_id: extSkillId ? Number(extSkillId) : null,
         fixed_part_ids: fixedIds,
+        exclude_demerit_parts: excludeDemerit,
         owned_only: ownedOnly,
         enabled_conditional_part_ids: enabledCondIds,
         enemy_res: enemyRes,
@@ -510,6 +516,19 @@ export default function App() {
                   <input type="checkbox" checked={ownedOnly} onChange={(e) => setOwnedOnly(e.target.checked)} />
                   所持パーツのみ候補にする
                 </label>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={excludeDemerit}
+                    onChange={(e) => setExcludeDemerit(e.target.checked)}
+                  />
+                  デメリット付きパーツを除外（{demeritParts.length}件）
+                </label>
+                {demeritParts.length > 0 && (
+                  <div className="muted" style={{ fontSize: 11, margin: "-2px 0 8px 20px" }}>
+                    対象: {demeritParts.map((p) => `${p.name} LV${p.part_level}`).join(" / ")}
+                  </div>
+                )}
 
                 <h3>固定パーツ（先に装備して残りを最適化）</h3>
                 <button

@@ -250,3 +250,62 @@ def test_solver_beam_vs_ballistic_filter():
     )
     assert res_bal["after"]["dmg_mult_ballistic_pct"] >= 10.0
     assert res_beam["after"]["dmg_mult_beam_pct"] >= 5.0
+
+
+def test_solver_exclude_demerit_parts_and_excluded_ids():
+    parts = [
+        {"id": 1, "part_key": "p1", "name": "通常射撃", "part_level": 1, "category": "attack",
+         "slot_short": 0, "slot_mid": 0, "slot_long": 2, "exclusive_groups": [],
+         "no_same_name_multi_lv": False, "required_role": None, "is_conditional": False,
+         "is_owned": 1, "review_status": "verified",
+         "effects": [{"effect_type": "ranged_mod_add", "target_attr": "ranged", "base_value": 5}]},
+        {"id": 2, "part_key": "p2", "name": "射撃特化プログラム", "part_level": 1, "category": "attack",
+         "slot_short": 0, "slot_mid": 0, "slot_long": 0, "exclusive_groups": [],
+         "no_same_name_multi_lv": False, "required_role": None, "is_conditional": False,
+         "is_owned": 1, "review_status": "verified",
+         "effects": [
+             {"effect_type": "dmg_mult_pct", "target_attr": "ranged", "base_value": 5},
+             {"effect_type": "dmg_mult_pct", "target_attr": "melee", "base_value": -3},
+             {"effect_type": "hp_add", "target_attr": "all", "base_value": -1000},
+         ]},
+    ]
+    ms_lv = {"level": 1, "cost": 300, "hp": 12000, "ballistic_res": 10, "beam_res": 10, "melee_res": 10,
+             "ranged_mod": 10, "melee_mod": 10, "speed": 120, "high_speed": 180, "thruster": 50,
+             "slot_short": 5, "slot_mid": 5, "slot_long": 4}
+
+    # Default: demerit part included
+    res_inc = optimize_parts(
+        parts,
+        OptimizeRequest(ms_role="general", ms_level_data=ms_lv, enhancements=[], ext_skill=None, objective="ranged_effective"),
+    )
+    assert {p["id"] for p in res_inc["selected_parts"]} == {1, 2}
+
+    # exclude_demerit_parts=True -> id=2 excluded
+    res_exc = optimize_parts(
+        parts,
+        OptimizeRequest(
+            ms_role="general", ms_level_data=ms_lv, enhancements=[], ext_skill=None,
+            objective="ranged_effective", exclude_demerit_parts=True,
+        ),
+    )
+    assert {p["id"] for p in res_exc["selected_parts"]} == {1}
+
+    # excluded_part_ids=[1] -> id=1 excluded
+    res_id_exc = optimize_parts(
+        parts,
+        OptimizeRequest(
+            ms_role="general", ms_level_data=ms_lv, enhancements=[], ext_skill=None,
+            objective="ranged_effective", excluded_part_ids=[1],
+        ),
+    )
+    assert {p["id"] for p in res_id_exc["selected_parts"]} == {2}
+
+    # Fixed part takes precedence even when exclude_demerit_parts=True
+    res_fix = optimize_parts(
+        parts,
+        OptimizeRequest(
+            ms_role="general", ms_level_data=ms_lv, enhancements=[], ext_skill=None,
+            objective="ranged_effective", exclude_demerit_parts=True, fixed_part_ids=[2],
+        ),
+    )
+    assert {p["id"] for p in res_fix["selected_parts"]} == {1, 2}

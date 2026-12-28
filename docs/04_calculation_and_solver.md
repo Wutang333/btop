@@ -67,6 +67,8 @@ EHP(R, r) = HP / ((1 - R / 100) × (1 - r / 100))
    - `review_status` が `auto_verified` または `verified` のみ（`needs_review` / `ignored` は除外）。
    - `is_owned = 1`（所持除外オプションON時）。
    - `is_conditional = 0`（ただしユーザーが明示ONにした条件タグ／個別パーツは許可）。
+   - `exclude_demerit_parts = true` の場合、負の効果値（`base_value < 0`）を持つパーツを除外（例：射撃特化・格闘特化プログラム。固定指定されたものは優先）。
+   - `excluded_part_ids` に含まれるパーツを個別除外。
 
 ### 3.2 目的関数（最大化）
 | モードID | 説明 | 目的値 |

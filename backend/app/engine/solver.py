@@ -17,6 +17,8 @@ class OptimizeRequest:
     attack_attr_filter: str = "all"  # 'all' | 'ballistic' | 'beam'
     ehp_weights: tuple[float, float, float] = (0.4, 0.4, 0.2)
     fixed_part_ids: list[int] = field(default_factory=list)
+    excluded_part_ids: list[int] = field(default_factory=list)
+    exclude_demerit_parts: bool = False
     owned_only: bool = True
     enabled_conditional_part_ids: list[int] = field(default_factory=list)
     enhance_stage_override: int | None = None
@@ -240,6 +242,7 @@ def optimize_parts(
     rem_k = MAX_EQUIPPED_PARTS - len(fixed_parts)
 
     enabled_cond = set(req.enabled_conditional_part_ids)
+    excluded_ids = set(req.excluded_part_ids)
     rel_types = _relevant_effect_types(req.objective, req.attack_attr_filter)
     bonus_cats = _ext_skill_bonus_categories(req.ext_skill, req.objective)
 
@@ -248,6 +251,12 @@ def optimize_parts(
 
     for p in all_parts:
         if p["id"] in fixed_ids:
+            continue
+        if p["id"] in excluded_ids:
+            continue
+        if req.exclude_demerit_parts and any(
+            float(e.get("base_value") or 0) < 0 for e in p.get("effects", [])
+        ):
             continue
         if p.get("review_status") not in ("verified", "auto_verified"):
             continue

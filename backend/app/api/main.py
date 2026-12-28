@@ -35,6 +35,8 @@ class OptimizePayload(BaseModel):
     enhance_stage_override: int | None = None
     extension_skill_id: int | None = None
     fixed_part_ids: list[int] = Field(default_factory=list)
+    excluded_part_ids: list[int] = Field(default_factory=list)
+    exclude_demerit_parts: bool = False
     owned_only: bool = True
     enabled_conditional_part_ids: list[int] = Field(default_factory=list)
     enemy_res: EnemyResModel = Field(default_factory=EnemyResModel)
@@ -256,6 +258,8 @@ def create_app(
             attack_attr_filter=payload.attack_attr_filter,
             ehp_weights=payload.ehp_weights,
             fixed_part_ids=payload.fixed_part_ids,
+            excluded_part_ids=payload.excluded_part_ids,
+            exclude_demerit_parts=payload.exclude_demerit_parts,
             owned_only=payload.owned_only,
             enabled_conditional_part_ids=payload.enabled_conditional_part_ids,
             enhance_stage_override=payload.enhance_stage_override,
