@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import FixedPartPickerModal from "./FixedPartPickerModal";
 import type {
   CrawlRun,
   CustomPart,
@@ -71,7 +72,7 @@ export default function App() {
   const [wMelee, setWMelee] = useState(0.2);
   const [ownedOnly, setOwnedOnly] = useState(true);
   const [fixedIds, setFixedIds] = useState<number[]>([]);
-  const [fixedSearch, setFixedSearch] = useState("");
+  const [fixedModalOpen, setFixedModalOpen] = useState(false);
   const [enabledCondIds, setEnabledCondIds] = useState<number[]>([]);
   const [enemyRes, setEnemyRes] = useState({ ballistic: 0, beam: 0, melee: 0 });
 
@@ -153,13 +154,28 @@ export default function App() {
 
   const conditionalParts = useMemo(() => parts.filter((p) => p.is_conditional === 1), [parts]);
 
-  const fixedCandidates = useMemo(() => {
-    if (!fixedSearch.trim()) return [];
-    const q = fixedSearch.toLowerCase();
-    return parts
-      .filter((p) => !fixedIds.includes(p.id) && `${p.name} LV${p.part_level}`.toLowerCase().includes(q))
-      .slice(0, 8);
-  }, [parts, fixedSearch, fixedIds]);
+  const currentSlotCap = useMemo(() => {
+    const lvRow = msDetail?.levels.find((l) => l.level === selectedLv);
+    let short = lvRow?.slot_short ?? 0;
+    let mid = lvRow?.slot_mid ?? 0;
+    let long = lvRow?.slot_long ?? 0;
+    for (const e of enhForLv) {
+      if (!selectedEnhIds.includes(e.id)) continue;
+      if (e.effect_type === "slot_all_add") {
+        const add = Math.round(e.effect_value || 0);
+        short += add;
+        mid += add;
+        long += add;
+      }
+    }
+    return { short, mid, long };
+  }, [msDetail, selectedLv, enhForLv, selectedEnhIds]);
+
+  const toggleFixedPart = (partId: number) => {
+    setFixedIds((prev) =>
+      prev.includes(partId) ? prev.filter((id) => id !== partId) : [...prev, partId]
+    );
+  };
 
   const partById = useMemo(() => new Map(parts.map((p) => [p.id, p])), [parts]);
 
@@ -469,33 +485,14 @@ export default function App() {
                 </label>
 
                 <h3>固定パーツ（先に装備して残りを最適化）</h3>
-                <input
-                  placeholder="固定したいパーツ名を入力..."
-                  value={fixedSearch}
-                  onChange={(e) => setFixedSearch(e.target.value)}
+                <button
+                  className="btn"
                   style={{ width: "100%" }}
-                />
-                {fixedCandidates.length > 0 && (
-                  <div className="enh-list" style={{ marginTop: 4 }}>
-                    {fixedCandidates.map((p) => (
-                      <div key={p.id} className="row" style={{ marginBottom: 4 }}>
-                        <span style={{ fontSize: 12 }}>
-                          {p.name} LV{p.part_level} (近{p.slot_short}/中{p.slot_mid}/遠{p.slot_long})
-                        </span>
-                        <button
-                          className="btn"
-                          style={{ flex: "0 0 auto", padding: "3px 8px" }}
-                          onClick={() => {
-                            setFixedIds((prev) => [...prev, p.id]);
-                            setFixedSearch("");
-                          }}
-                        >
-                          追加
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                  disabled={!msDetail}
+                  onClick={() => setFixedModalOpen(true)}
+                >
+                  ＋ 固定パーツを選択（{fixedIds.length} / 8枠）
+                </button>
                 <div className="chips">
                   {fixedIds.map((id) => {
                     const p = partById.get(id);
@@ -872,6 +869,21 @@ export default function App() {
           </section>
         )}
       </main>
+
+      {msDetail && (
+        <FixedPartPickerModal
+          open={fixedModalOpen}
+          onClose={() => setFixedModalOpen(false)}
+          parts={parts}
+          fixedIds={fixedIds}
+          onToggleFixed={toggleFixedPart}
+          onClearFixed={() => setFixedIds([])}
+          msName={`${msDetail.name} LV${selectedLv}`}
+          msRole={msDetail.role}
+          slotCap={currentSlotCap}
+          ownedOnly={ownedOnly}
+        />
+      )}
     </div>
   );
 }
