@@ -115,17 +115,28 @@ export default function App() {
   }, [tab]);
 
   useEffect(() => {
-    if (selectedMsId === null) return;
+    if (selectedMsId === null) {
+      setMsDetail(null);
+      setFixedIds([]);
+      setOptResult(null);
+      return;
+    }
+    let cancelled = false;
+    setFixedIds([]);
+    setOptResult(null);
     api
       .getMs(selectedMsId)
       .then((d) => {
+        if (cancelled) return;
         setMsDetail(d);
         const lv1 = d.levels[0]?.level ?? 1;
         setSelectedLv(lv1);
         setSelectedEnhIds(d.enhancements.filter((e) => e.ms_level === lv1).map((e) => e.id));
-        setOptResult(null);
       })
       .catch(console.error);
+    return () => {
+      cancelled = true;
+    };
   }, [selectedMsId]);
 
   const enhForLv = useMemo(
@@ -151,6 +162,17 @@ export default function App() {
       return true;
     });
   }, [msList, msQuery, msRoleFilter, msCostFilter]);
+
+  useEffect(() => {
+    if (msList.length === 0) return;
+    if (filteredMs.length === 0) {
+      if (selectedMsId !== null) setSelectedMsId(null);
+      return;
+    }
+    if (!filteredMs.some((m) => m.id === selectedMsId)) {
+      setSelectedMsId(filteredMs[0].id);
+    }
+  }, [msList.length, filteredMs, selectedMsId]);
 
   const conditionalParts = useMemo(() => parts.filter((p) => p.is_conditional === 1), [parts]);
 
@@ -347,13 +369,18 @@ export default function App() {
                   対象MS（{filteredMs.length}機）
                   <select
                     value={selectedMsId ?? ""}
-                    onChange={(e) => setSelectedMsId(Number(e.target.value))}
+                    disabled={filteredMs.length === 0}
+                    onChange={(e) => setSelectedMsId(e.target.value ? Number(e.target.value) : null)}
                   >
-                    {filteredMs.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        [{ROLE_LABEL[m.role]}] {m.name} ({m.min_cost ?? "?"}〜)
-                      </option>
-                    ))}
+                    {filteredMs.length === 0 ? (
+                      <option value="">該当するMSなし</option>
+                    ) : (
+                      filteredMs.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          [{ROLE_LABEL[m.role]}] {m.name} ({m.min_cost ?? "?"}〜)
+                        </option>
+                      ))
+                    )}
                   </select>
                 </label>
 
@@ -488,7 +515,7 @@ export default function App() {
                 <button
                   className="btn"
                   style={{ width: "100%" }}
-                  disabled={!msDetail}
+                  disabled={!msDetail || msDetail.id !== selectedMsId}
                   onClick={() => setFixedModalOpen(true)}
                 >
                   ＋ 固定パーツを選択（{fixedIds.length} / 8枠）
