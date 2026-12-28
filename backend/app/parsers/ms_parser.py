@@ -75,6 +75,26 @@ def _find_role_and_status_table(soup: BeautifulSoup) -> tuple[str, Tag | None]:
             tbl = el if el.name == "table" else el.find("table")
             if tbl is not None:
                 return role, tbl
+
+    # Fallback: locate status table under 数値情報/機体 heading when #table_* wrapper is omitted
+    tbl = find_table_after_heading(
+        soup, heading_ids=["id_f2150a0e"], heading_texts=["機体"], tags=("h3", "h2")
+    )
+    if tbl is not None and "機体HP" in tbl.get_text(" ", strip=True):
+        first_cell = ""
+        first_row = tbl.find("tr")
+        if first_row:
+            c0 = first_row.find(["th", "td"])
+            if c0:
+                first_cell = normalize_text(c0.get_text(" ", strip=True))
+        if "強襲" in first_cell:
+            return "raid", tbl
+        if "汎用" in first_cell:
+            return "general", tbl
+        if "支援" in first_cell:
+            return "support", tbl
+        return "unknown", tbl
+
     return "unknown", None
 
 

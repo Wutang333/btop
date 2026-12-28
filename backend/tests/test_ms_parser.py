@@ -112,3 +112,12 @@ def test_repo_upsert_ms_persists_all_children(tmp_path: Path):
     assert len(loaded["levels"]) == 1
     assert len(loaded["enhancements"]) >= 1
     assert len(loaded["weapons"]) >= 1
+
+
+def test_parse_ms_1535_without_role_table_id_fallback():
+    html = (CACHE_DIR / "ms_1535.html").read_text(encoding="utf-8")
+    data = parse_ms_page(html, page_id="1535", url="https://w.atwiki.jp/battle-operation2/pages/1535.html")
+    assert data["role"] == "general"
+    assert len(data["levels"]) >= 1
+    assert data["levels"][0]["cost"] is not None
+    assert data["levels"][0]["hp"] is not None
