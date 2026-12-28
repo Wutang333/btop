@@ -350,3 +350,72 @@ def test_composite_frame_and_armor_scale_with_enhancement_stage():
     assert sa6["enhance_stage"] == 6
     assert sa6["ballistic_res"] == 30
     assert sa6["beam_res"] == 30
+
+
+def test_level_link_system_assumes_main_weapon_level_match():
+    cp_html = (CACHE_DIR / "custom_parts.html").read_text(encoding="utf-8")
+    parts = parse_custom_parts(cp_html, apply_overrides=True)
+    by_key = {(p["name"], p["part_level"]): p for p in parts}
+    ll_r = by_key[("レベルリンクシステム［射撃］", 1)]
+    ll_m = by_key[("レベルリンクシステム［格闘］", 1)]
+    ll_a = by_key[("レベルリンクシステム［装甲］", 1)]
+
+    for lv, exp_atk, exp_def in [(1, 8, 4), (3, 12, 6), (5, 16, 8)]:
+        ms_lv = {
+            "level": lv, "cost": 600, "hp": 20000,
+            "ballistic_res": 20, "beam_res": 20, "melee_res": 20,
+            "ranged_mod": 30, "melee_mod": 20,
+            "speed": 130, "high_speed": 210, "thruster": 70,
+            "slot_short": 15, "slot_mid": 15, "slot_long": 15,
+        }
+        sr = evaluate_build("general", ms_lv, [], None, [ll_r])
+        assert sr["ranged_mod"] == 30 + exp_atk
+        sm = evaluate_build("general", ms_lv, [], None, [ll_m])
+        assert sm["melee_mod"] == 20 + exp_atk
+        sa = evaluate_build("general", ms_lv, [], None, [ll_a])
+        assert sa["ballistic_res"] == 20 + exp_def
+        assert sa["beam_res"] == 20 + exp_def
+        assert sa["melee_res"] == 20 + exp_def
+
+
+def test_solver_priority_stages_fill_remaining_slots():
+    parts = [
+        {"id": 1, "part_key": "r1", "name": "射撃パーツ", "part_level": 1, "category": "attack",
+         "slot_short": 0, "slot_mid": 0, "slot_long": 2, "exclusive_groups": [],
+         "no_same_name_multi_lv": False, "required_role": None, "is_conditional": False,
+         "is_owned": 1, "review_status": "verified",
+         "effects": [{"effect_type": "ranged_mod_add", "target_attr": "ranged", "base_value": 5}]},
+        {"id": 2, "part_key": "d1", "name": "HPパーツ", "part_level": 1, "category": "defense",
+         "slot_short": 2, "slot_mid": 0, "slot_long": 0, "exclusive_groups": [],
+         "no_same_name_multi_lv": False, "required_role": None, "is_conditional": False,
+         "is_owned": 1, "review_status": "verified",
+         "effects": [{"effect_type": "hp_add", "target_attr": "all", "base_value": 1000}]},
+        {"id": 3, "part_key": "q1", "name": "クイックローダー", "part_level": 1, "category": "assist",
+         "slot_short": 0, "slot_mid": 2, "slot_long": 0, "exclusive_groups": ["reload_reduce"],
+         "no_same_name_multi_lv": False, "required_role": None, "is_conditional": False,
+         "is_owned": 1, "review_status": "verified",
+         "effects": [{"effect_type": "reload_reduce_pct", "target_attr": "all", "base_value": 6}]},
+    ]
+    ms_lv = {
+        "level": 1, "cost": 400, "hp": 15000,
+        "ballistic_res": 10, "beam_res": 10, "melee_res": 10,
+        "ranged_mod": 20, "melee_mod": 10,
+        "speed": 125, "high_speed": 190, "thruster": 60,
+        "slot_short": 2, "slot_mid": 2, "slot_long": 2,
+    }
+    req = OptimizeRequest(
+        ms_role="general",
+        ms_level_data=ms_lv,
+        enhancements=[],
+        ext_skill=None,
+        objective="ranged_effective",
+        secondary_objective="weighted_ehp",
+        tertiary_objective="reload_reduce",
+    )
+    res = optimize_parts(parts, req)
+    by_id = {p["id"]: p for p in res["selected_parts"]}
+    assert set(by_id.keys()) == {1, 2, 3}
+    assert by_id[1]["pick_stage"] == 1
+    assert by_id[2]["pick_stage"] == 2
+    assert by_id[3]["pick_stage"] == 3
+    assert res["after"]["reload_reduce_pct"] == 6.0

@@ -41,6 +41,9 @@ const OBJECTIVES = [
   { id: "beam_ehp", label: "対ビーム 実質HP(EHP) 最大" },
   { id: "melee_ehp", label: "対格闘 実質HP(EHP) 最大" },
   { id: "weighted_ehp", label: "重み付け総合EHP 最大" },
+  { id: "reload_reduce", label: "リロード時間 短縮" },
+  { id: "oh_reduce", label: "OH復帰時間 短縮" },
+  { id: "thruster_max", label: "スラスター 最大" },
 ];
 
 export default function App() {
@@ -66,6 +69,8 @@ export default function App() {
 
   // Optimization options
   const [objective, setObjective] = useState("ranged_effective");
+  const [secondaryObjective, setSecondaryObjective] = useState("none");
+  const [tertiaryObjective, setTertiaryObjective] = useState("none");
   const [attrFilter, setAttrFilter] = useState("all");
   const [wBal, setWBal] = useState(0.4);
   const [wBeam, setWBeam] = useState(0.4);
@@ -215,6 +220,8 @@ export default function App() {
         ms_id: selectedMsId,
         ms_level: selectedLv,
         objective,
+        secondary_objective: secondaryObjective === "none" ? null : secondaryObjective,
+        tertiary_objective: tertiaryObjective === "none" ? null : tertiaryObjective,
         attack_attr_filter: attrFilter,
         ehp_weights: [wBal, wBeam, wMelee],
         use_max_enhancement: false,
@@ -460,13 +467,34 @@ export default function App() {
               <section className="card">
                 <h2>2. 最適化条件</h2>
                 <label className="field">
-                  最適化モード
+                  最適化モード（第1優先）
                   <select value={objective} onChange={(e) => setObjective(e.target.value)}>
                     {OBJECTIVES.map((o) => (
                       <option key={o.id} value={o.id}>{o.label}</option>
                     ))}
                   </select>
                 </label>
+
+                <div className="row">
+                  <label className="field">
+                    第2優先（余り枠）
+                    <select value={secondaryObjective} onChange={(e) => setSecondaryObjective(e.target.value)}>
+                      <option value="none">なし</option>
+                      {OBJECTIVES.map((o) => (
+                        <option key={o.id} value={o.id}>{o.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    第3優先（さらに余り）
+                    <select value={tertiaryObjective} onChange={(e) => setTertiaryObjective(e.target.value)}>
+                      <option value="none">なし</option>
+                      {OBJECTIVES.map((o) => (
+                        <option key={o.id} value={o.id}>{o.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
 
                 {objective === "ranged_effective" && (
                   <label className="field">
@@ -622,7 +650,15 @@ export default function App() {
                           {optResult.selected_parts.map((p) => (
                             <tr key={p.id}>
                               <td>
-                                {p.is_fixed ? <span className="badge fixed">固定</span> : <span className="muted">自動</span>}
+                                {p.is_fixed ? (
+                                  <span className="badge fixed">固定</span>
+                                ) : p.pick_stage === 2 ? (
+                                  <span className="badge stage2">第2</span>
+                                ) : p.pick_stage === 3 ? (
+                                  <span className="badge stage3">第3</span>
+                                ) : (
+                                  <span className="badge good">第1</span>
+                                )}
                               </td>
                               <td><strong>{p.name}</strong> LV{p.part_level}</td>
                               <td>{CAT_LABEL[p.category] ?? p.category}</td>

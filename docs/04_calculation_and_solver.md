@@ -80,7 +80,11 @@ EHP(R, r) = HP / ((1 - R / 100) × (1 - r / 100))
 | `bal_beam_res_sum` | 対実弾＋対ビーム合計最大 | `実効耐実弾 + 実効耐ビーム` |
 | `ballistic_ehp` / `beam_ehp` / `melee_ehp` | 単一属性EHP最大 | `EHP(R_x)` |
 | `weighted_ehp` | 重み付け総合EHP最大 | `Combined_EHP` |
+| `reload_reduce` | リロード時間短縮 | `reload_reduce_pct` |
+| `oh_reduce` | OH復帰時間短縮 | `oh_reduce_pct` |
+| `thruster_max` | スラスター最大 | `thruster` |
 
+※**段階的優先順位（辞書式最適化）**: `secondary_objective` / `tertiary_objective` を指定した場合、前段で選定したパーツを固定した状態で余り枠・残スロットを順次最適化する（各パーツに `pick_stage` を付与）。
 ※「すべて射撃」ではなく特定兵装を基準に計算したい場合は、任意兵装1つを指定して実ダメージを最大化することも可能にする（内部では同一エンジンを利用）。
 
 ### 3.3 高速探索アルゴリズム（分枝限定法）

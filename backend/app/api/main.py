@@ -28,6 +28,8 @@ class OptimizePayload(BaseModel):
     ms_id: int
     ms_level: int
     objective: str = "ranged_effective"
+    secondary_objective: str | None = None
+    tertiary_objective: str | None = None
     attack_attr_filter: str = "all"
     ehp_weights: tuple[float, float, float] = (0.4, 0.4, 0.2)
     use_max_enhancement: bool = True
@@ -255,6 +257,8 @@ def create_app(
             enhancements=enhs,
             ext_skill=ext_skill,
             objective=payload.objective,
+            secondary_objective=payload.secondary_objective,
+            tertiary_objective=payload.tertiary_objective,
             attack_attr_filter=payload.attack_attr_filter,
             ehp_weights=payload.ehp_weights,
             fixed_part_ids=payload.fixed_part_ids,

@@ -93,6 +93,7 @@ export interface CustomPart {
   is_manual_override: number;
   effects: PartEffect[];
   is_fixed?: boolean;
+  pick_stage?: number;
 }
 
 export interface ExtensionSkill {
@@ -118,6 +119,8 @@ export interface BuildStats {
   speed: number;
   high_speed: number;
   thruster: number;
+  reload_reduce_pct?: number;
+  oh_reduce_pct?: number;
   dmg_mult_ranged_pct: number;
   dmg_mult_melee_pct: number;
   dmg_mult_ballistic_pct: number;

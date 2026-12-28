@@ -100,11 +100,11 @@ CUSTOM_PARTS_OVERRIDES: dict[tuple[str, int], dict[str, Any]] = {
         exclusive_groups=["asl_up", "beam_focus_reduce"],
     ),
     ("レベルリンクシステム［格闘］", 1): _spec(
-        [_eff("melee_mod_add", 5, "melee", notes="主兵装LV一致でさらに上昇(未反映)")],
+        [_eff("melee_mod_add", 8, "melee", per_ms_level_value=2, notes="主兵装LV一致前提(LV1:+8, LV2:+10, LV3:+12, LV4:+14, LV5:+16)")],
         exclusive_groups=["level_link"],
     ),
     ("レベルリンクシステム［射撃］", 1): _spec(
-        [_eff("ranged_mod_add", 5, "ranged", notes="主兵装LV一致でさらに上昇(未反映)")],
+        [_eff("ranged_mod_add", 8, "ranged", per_ms_level_value=2, notes="主兵装LV一致前提(LV1:+8, LV2:+10, LV3:+12, LV4:+14, LV5:+16)")],
         exclusive_groups=["level_link"],
     ),
     ("カテゴリ特攻プログラム［強襲］", 1): _spec(
@@ -115,11 +115,17 @@ CUSTOM_PARTS_OVERRIDES: dict[tuple[str, int], dict[str, Any]] = {
         required_role="raid",
     ),
     ("コネクティングシステム［支援Ⅰ型］", 1): _spec(
-        [_eff("dmg_mult_pct", 5, "beam", notes="ビーム射撃兵装のみ")],
+        [
+            _eff("dmg_mult_pct", 5, "beam", notes="ビーム射撃兵装のみ"),
+            _eff("oh_reduce_pct", 10, "beam"),
+        ],
         exclusive_groups=["connecting"],
     ),
     ("コネクティングシステム［支援Ⅱ型］", 1): _spec(
-        [_eff("dmg_mult_pct", 7, "ballistic", notes="実弾射撃兵装のみ")],
+        [
+            _eff("dmg_mult_pct", 7, "ballistic", notes="実弾射撃兵装のみ"),
+            _eff("reload_reduce_pct", 10, "all"),
+        ],
         exclusive_groups=["connecting", "reload_reduce"],
     ),
     ("CP内蔵特殊構造材", 1): _spec(
@@ -130,7 +136,10 @@ CUSTOM_PARTS_OVERRIDES: dict[tuple[str, int], dict[str, Any]] = {
         exclusive_groups=["high_speed_up"],
     ),
     ("弾薬強化キット", 1): _spec(
-        [_eff("dmg_mult_pct", 10, "ballistic", notes="実弾属性の機体HP与ダメ+10%")],
+        [
+            _eff("dmg_mult_pct", 10, "ballistic", notes="実弾属性の機体HP与ダメ+10%"),
+            _eff("reload_reduce_pct", 15, "all"),
+        ],
         exclusive_groups=["reload_reduce"],
     ),
 
@@ -283,9 +292,9 @@ CUSTOM_PARTS_OVERRIDES: dict[tuple[str, int], dict[str, Any]] = {
     ]),
     ("レベルリンクシステム［装甲］", 1): _spec(
         [
-            _eff("ballistic_res_add", 2, "ballistic", notes="主兵装LV一致でさらに上昇(未反映)"),
-            _eff("beam_res_add", 2, "beam", notes="主兵装LV一致でさらに上昇(未反映)"),
-            _eff("melee_res_add", 2, "melee", notes="主兵装LV一致でさらに上昇(未反映)"),
+            _eff("ballistic_res_add", 4, "ballistic", per_ms_level_value=1, notes="主兵装LV一致前提(LV1:+4, LV2:+5, LV3:+6, LV4:+7, LV5:+8)"),
+            _eff("beam_res_add", 4, "beam", per_ms_level_value=1, notes="主兵装LV一致前提(LV1:+4, LV2:+5, LV3:+6, LV4:+7, LV5:+8)"),
+            _eff("melee_res_add", 4, "melee", per_ms_level_value=1, notes="主兵装LV一致前提(LV1:+4, LV2:+5, LV3:+6, LV4:+7, LV5:+8)"),
         ],
         exclusive_groups=["level_link"],
     ),
@@ -363,15 +372,15 @@ CUSTOM_PARTS_OVERRIDES: dict[tuple[str, int], dict[str, Any]] = {
     ("強制冷却システム", 3): _spec([]),
     ("強制冷却システム", 4): _spec([]),
     ("強制冷却システム", 5): _spec([]),
-    ("クイックローダー", 1): _spec([], exclusive_groups=["reload_reduce"]),
-    ("クイックローダー", 2): _spec([], exclusive_groups=["reload_reduce"]),
-    ("クイックローダー", 3): _spec([], exclusive_groups=["reload_reduce"]),
-    ("クイックローダー", 4): _spec([], exclusive_groups=["reload_reduce"]),
-    ("補助ジェネレーター", 1): _spec([]),
-    ("補助ジェネレーター", 2): _spec([]),
-    ("補助ジェネレーター", 3): _spec([]),
-    ("補助ジェネレーター", 4): _spec([]),
-    ("補助ジェネレーター", 5): _spec([]),
+    ("クイックローダー", 1): _spec([_eff("reload_reduce_pct", 3, "all")], exclusive_groups=["reload_reduce"]),
+    ("クイックローダー", 2): _spec([_eff("reload_reduce_pct", 6, "all")], exclusive_groups=["reload_reduce"]),
+    ("クイックローダー", 3): _spec([_eff("reload_reduce_pct", 10, "all")], exclusive_groups=["reload_reduce"]),
+    ("クイックローダー", 4): _spec([_eff("reload_reduce_pct", 15, "all")], exclusive_groups=["reload_reduce"]),
+    ("補助ジェネレーター", 1): _spec([_eff("oh_reduce_pct", 3, "beam")]),
+    ("補助ジェネレーター", 2): _spec([_eff("oh_reduce_pct", 6, "beam")]),
+    ("補助ジェネレーター", 3): _spec([_eff("oh_reduce_pct", 10, "beam")]),
+    ("補助ジェネレーター", 4): _spec([_eff("oh_reduce_pct", 15, "beam")]),
+    ("補助ジェネレーター", 5): _spec([_eff("oh_reduce_pct", 20, "beam")]),
     ("高精度集束リング", 1): _spec([], exclusive_groups=["beam_focus_reduce"]),
     ("高精度集束リング", 2): _spec([], exclusive_groups=["beam_focus_reduce"]),
     ("高精度集束リング", 3): _spec([], exclusive_groups=["beam_focus_reduce"]),
@@ -383,7 +392,13 @@ CUSTOM_PARTS_OVERRIDES: dict[tuple[str, int], dict[str, Any]] = {
     ("AD-ASL", 1): _spec([], exclusive_groups=["asl_up"]),
     ("AD-ASL", 2): _spec([], exclusive_groups=["asl_up"]),
     ("電子防護システム", 1): _spec([], is_conditional=True),
-    ("大容量補給パック", 1): _spec([], exclusive_groups=["reload_reduce"]),
+    ("大容量補給パック", 1): _spec(
+        [
+            _eff("reload_reduce_pct", 15, "all"),
+            _eff("oh_reduce_pct", 15, "beam"),
+        ],
+        exclusive_groups=["reload_reduce"],
+    ),
     ("緊急修復モジュール", 1): _spec([_eff("hp_add", 2500, "all")]),
 
     # ==================== 特殊系 ====================

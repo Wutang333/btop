@@ -14,6 +14,8 @@ class OptimizeRequest:
     enhancements: list[dict[str, Any]]
     ext_skill: dict[str, Any] | None
     objective: str = "ranged_effective"
+    secondary_objective: str | None = None
+    tertiary_objective: str | None = None
     attack_attr_filter: str = "all"  # 'all' | 'ballistic' | 'beam'
     ehp_weights: tuple[float, float, float] = (0.4, 0.4, 0.2)
     fixed_part_ids: list[int] = field(default_factory=list)
@@ -56,6 +58,12 @@ def _score_stats(stats: dict[str, Any], objective: str, attack_attr_filter: str)
         return (stats["ehp_melee"], stats["melee_res"], rem_slots)
     if objective == "weighted_ehp":
         return (stats["ehp_weighted"], stats["hp"], rem_slots)
+    if objective == "reload_reduce":
+        return (stats["reload_reduce_pct"], stats["ehp_weighted"], rem_slots)
+    if objective == "oh_reduce":
+        return (stats["oh_reduce_pct"], stats["ehp_weighted"], rem_slots)
+    if objective == "thruster_max":
+        return (stats["thruster"], stats["ehp_weighted"], rem_slots)
     raise ValueError(f"Unknown objective: {objective}")
 
 
@@ -83,6 +91,12 @@ def _relevant_effect_types(objective: str, attack_attr_filter: str) -> set[str]:
         return {"hp_add", "hp_pct", "beam_res_add", "beam_res_pct", "beam_res_cap_add", "dmg_taken_reduce_pct"}
     if objective == "melee_ehp":
         return {"hp_add", "hp_pct", "melee_res_add", "melee_res_pct", "melee_res_cap_add", "dmg_taken_reduce_pct"}
+    if objective == "reload_reduce":
+        return {"reload_reduce_pct"}
+    if objective == "oh_reduce":
+        return {"oh_reduce_pct"}
+    if objective == "thruster_max":
+        return {"thruster_add"}
     # weighted_ehp
     return {
         "hp_add", "hp_pct",
@@ -187,7 +201,7 @@ def _check_conflict(
     return False
 
 
-def optimize_parts(
+def _optimize_single_stage(
     all_parts: list[dict[str, Any]],
     req: OptimizeRequest,
 ) -> dict[str, Any]:
@@ -446,4 +460,78 @@ def optimize_parts(
         "nodes_explored": nodes,
         "elapsed_ms": elapsed_ms,
         "candidate_count": c_len,
+    }
+
+
+def optimize_parts(
+    all_parts: list[dict[str, Any]],
+    req: OptimizeRequest,
+) -> dict[str, Any]:
+    """Run 1 to 3 sequential priority stages, locking prior selections."""
+    stages: list[tuple[int, str]] = [(1, req.objective)]
+    if req.secondary_objective and req.secondary_objective != "none":
+        stages.append((2, req.secondary_objective))
+    if req.tertiary_objective and req.tertiary_objective != "none":
+        stages.append((3, req.tertiary_objective))
+
+    initial_fixed = list(req.fixed_part_ids)
+    initial_fixed_set = set(initial_fixed)
+    pick_stage_map: dict[int, int] = {pid: 0 for pid in initial_fixed}
+    current_fixed = list(initial_fixed)
+
+    total_elapsed = 0.0
+    total_nodes = 0
+    all_optimal = True
+    base_before = None
+    last_res = None
+
+    for stage_num, obj in stages:
+        stage_req = OptimizeRequest(
+            ms_role=req.ms_role,
+            ms_level_data=req.ms_level_data,
+            enhancements=req.enhancements,
+            ext_skill=req.ext_skill,
+            objective=obj,
+            attack_attr_filter=req.attack_attr_filter,
+            ehp_weights=req.ehp_weights,
+            fixed_part_ids=current_fixed,
+            excluded_part_ids=req.excluded_part_ids,
+            exclude_demerit_parts=req.exclude_demerit_parts,
+            owned_only=req.owned_only,
+            enabled_conditional_part_ids=req.enabled_conditional_part_ids,
+            enhance_stage_override=req.enhance_stage_override,
+            timeout_sec=max(0.5, req.timeout_sec / len(stages)),
+        )
+        res = _optimize_single_stage(all_parts, stage_req)
+        if base_before is None:
+            base_before = res["before"]
+        total_elapsed += res["elapsed_ms"]
+        total_nodes += res["nodes_explored"]
+        all_optimal = all_optimal and res["is_optimal"]
+        for p in res["selected_parts"]:
+            pid = p["id"]
+            if pid not in pick_stage_map:
+                pick_stage_map[pid] = stage_num
+        current_fixed = [p["id"] for p in res["selected_parts"]]
+        last_res = res
+
+    assert last_res is not None
+    selected_tagged = [
+        {
+            **p,
+            "is_fixed": p["id"] in initial_fixed_set,
+            "pick_stage": pick_stage_map.get(p["id"], 1),
+        }
+        for p in last_res["selected_parts"]
+    ]
+    return {
+        **last_res,
+        "objective": req.objective,
+        "secondary_objective": req.secondary_objective,
+        "tertiary_objective": req.tertiary_objective,
+        "selected_parts": selected_tagged,
+        "before": base_before,
+        "is_optimal": all_optimal,
+        "nodes_explored": total_nodes,
+        "elapsed_ms": round(total_elapsed, 1),
     }

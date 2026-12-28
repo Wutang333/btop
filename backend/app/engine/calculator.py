@@ -235,6 +235,8 @@ def evaluate_build(
     red_bal = 0.0
     red_beam = 0.0
     red_melee = 0.0
+    reload_reduce_pct = 0.0
+    oh_reduce_pct = 0.0
 
     def _add_effect_value(
         et: str,
@@ -246,7 +248,7 @@ def evaluate_build(
         nonlocal ranged_cap_bonus, melee_cap_bonus, bal_cap_bonus, beam_cap_bonus, melee_res_cap_bonus
         nonlocal hp_pct, ranged_pct, melee_pct, bal_pct, beam_pct, melee_res_pct
         nonlocal dmg_mult_ranged, dmg_mult_melee, dmg_mult_ballistic, dmg_mult_beam
-        nonlocal red_bal, red_beam, red_melee
+        nonlocal red_bal, red_beam, red_melee, reload_reduce_pct, oh_reduce_pct
 
         if et == "hp_add":
             hp += val
@@ -288,6 +290,10 @@ def evaluate_build(
             high_speed += val
         elif et == "thruster_add":
             thruster += val
+        elif et == "reload_reduce_pct":
+            reload_reduce_pct += val
+        elif et == "oh_reduce_pct":
+            oh_reduce_pct += val
         elif et == "dmg_mult_pct":
             if target == "all":
                 dmg_mult_ranged += val
@@ -409,6 +415,8 @@ def evaluate_build(
         "speed": speed,
         "high_speed": high_speed,
         "thruster": thruster,
+        "reload_reduce_pct": round(reload_reduce_pct, 2),
+        "oh_reduce_pct": round(oh_reduce_pct, 2),
         "dmg_mult_ranged_pct": round(dmg_mult_ranged, 2),
         "dmg_mult_melee_pct": round(dmg_mult_melee, 2),
         "dmg_mult_ballistic_pct": round(dmg_mult_ballistic, 2),
