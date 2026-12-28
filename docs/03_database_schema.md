@@ -93,8 +93,9 @@ erDiagram
 | `slot_long` | INTEGER NOT NULL DEFAULT 0 | 消費遠距離スロット |
 | `raw_description` | TEXT NOT NULL | wiki説明文原文 |
 | `description_hash` | TEXT NOT NULL | SHA-256（変更検知用） |
-| `exclusive_group` | TEXT | 排他グループ（例: `speed_up`, 同パーツ他LV禁止は `name` 単位フラグで表現） |
-| `no_same_name_multi_lv` | INTEGER NOT NULL DEFAULT 0 | 同名他LVとの重複装備不可フラグ |
+| `exclusive_groups_json` | TEXT NOT NULL DEFAULT '[]' | 複数排他グループJSON配列（例: `["connecting", "speed_up"]`） |
+| `no_same_name_multi_lv` | INTEGER NOT NULL DEFAULT 0 | 同名他LVとの重複装備不可フラグ（OT系はLV違い併用可のため `0`） |
+| `required_role` | TEXT | 装備可能兵科制限（`raid`/`general`/`support`/`NULL`） |
 | `is_conditional` | INTEGER NOT NULL DEFAULT 0 | 条件付きパーツフラグ（デフォルト最適化除外） |
 | `is_owned` | INTEGER NOT NULL DEFAULT 1 | 所持フラグ（ユーザー管理） |
 | `review_status` | TEXT NOT NULL | `auto_verified` / `verified` / `needs_review` / `ignored` |
